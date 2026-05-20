@@ -10,6 +10,8 @@ import {
   ActivityIndicator,
   Modal,
   SafeAreaView,
+  RefreshControl,
+  SafeAreaView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { User, Mail, Lock, LogOut, Edit3, Shield, Database, RefreshCw, Wifi, WifiOff, Sun, Moon, Smartphone } from 'lucide-react-native';
@@ -18,7 +20,6 @@ import { api } from '@/services/api';
 import { dbService } from '@/services/database';
 import { syncService } from '@/services/sync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { User as UserType } from '@/types';
 
 export default function ProfileScreen() {
   const router = useRouter();

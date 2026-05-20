@@ -1,5 +1,6 @@
 require('dotenv').config();
 const express = require('express');
+const path = require('path');
 const cors = require('cors');
 const { connectDB } = require('./config/database');
 
@@ -34,6 +35,13 @@ app.use('/api/sessions', sessionRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Study Schedule API is running' });
+});
+
+const staticDir = path.join(__dirname, '..', 'StudyMasterApp', 'dist');
+app.use(express.static(staticDir));
+
+app.get('*', (req, res) => {
+  res.sendFile(path.join(staticDir, 'index.html'));
 });
 
 app.use((err, req, res, next) => {

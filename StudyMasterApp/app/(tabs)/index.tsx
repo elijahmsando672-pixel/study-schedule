@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, SafeAreaView, useColorScheme, Animated, Easing, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, SafeAreaView, useColorScheme, Animated, Easing, RefreshControl, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Clock, Flame, Calendar, Target, PlusCircle } from 'lucide-react-native';
 import { useStore } from '@/store/useStore';
@@ -298,7 +298,7 @@ const [refreshing, setRefreshing] = useState(false);
           </View>
 
           <View style={[styles.card, { backgroundColor: theme.backgroundSecondary }]}>
-            <Text style={[styles.cardTitle, { color: theme.text }]}>Today's Schedule</Text>
+            <Text style={[styles.cardTitle, { color: theme.text }]}>Today&apos;s Schedule</Text>
             {todaySchedule.length === 0 ? (
               <Text style={[styles.emptySchedule, { color: theme.textTertiary }]}>No sessions scheduled</Text>
             ) : (

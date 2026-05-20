@@ -68,6 +68,11 @@ const [sortBy, setSortBy] = useState<'date' | 'priority' | 'created'>('date');
     loadSubjects();
   }, []);
 
+  const handleRefresh = () => {
+    setRefreshing(true);
+    loadTasks().then(() => setRefreshing(false));
+  };
+
   const handleCreateTask = async () => {
     if (!newTask.title.trim()) {
       Alert.alert('Error', 'Please enter a task title');
@@ -418,7 +423,7 @@ const [sortBy, setSortBy] = useState<'date' | 'priority' | 'created'>('date');
 
       {/* Task List */}
       {groupedByDate && groupedTasks ? (
-        <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadTasks().then(() => setRefreshing(false)); }} } contentContainerStyle={styles.taskList}>
+        <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />} contentContainerStyle={styles.taskList}>
           {Object.entries(groupedTasks).map(([key, tasks]) => tasks.length > 0 && (
             <View key={key}>
               <Text style={styles.sectionHeader}>{key.charAt(0).toUpperCase() + key.slice(1)} ({tasks.length})</Text>
@@ -432,7 +437,7 @@ const [sortBy, setSortBy] = useState<'date' | 'priority' | 'created'>('date');
           renderItem={renderTask}
           keyExtractor={(item) => item.id.toString()}
           contentContainerStyle={styles.taskList}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadTasks().then(() => setRefreshing(false)); }} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Target size={48} color="#94a3b8" />
