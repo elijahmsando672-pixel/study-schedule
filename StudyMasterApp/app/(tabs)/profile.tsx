@@ -21,8 +21,10 @@ import { dbService } from '@/services/database';
 import { syncService } from '@/services/sync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setThemePreference } from '@/hooks/use-color-scheme';
+import { useAppTheme } from '@/hooks/use-app-theme';
 
 export default function ProfileScreen() {
+  const theme = useAppTheme();
   const router = useRouter();
   const { user, setUser, isAuthenticated, setAuthenticated, dashboardSummary, sessions, loadDashboardData } = useStore();
 
@@ -191,11 +193,13 @@ const [refreshing, setRefreshing] = useState(false);
   const status = getConnectionStatus();
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
       <ScrollView
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
+            tintColor={theme.textSecondary}
+            colors={[theme.primary]}
             onRefresh={() => {
               setRefreshing(true);
               Promise.all([checkServerAndDB(), checkPendingSyncs()]).then(() => setRefreshing(false));
@@ -204,16 +208,16 @@ const [refreshing, setRefreshing] = useState(false);
         }
       >
       {/* Header */}
-      <View style={styles.header}>
-        <View style={[styles.avatar, { backgroundColor: user?.avatar ? 'transparent' : '#eef2ff' }]}>
+      <View style={[styles.header, { backgroundColor: theme.backgroundSecondary, borderBottomColor: theme.border }]}>
+        <View style={[styles.avatar, { backgroundColor: user?.avatar ? 'transparent' : theme.primaryLight, borderColor: theme.borderLight }]}>
           {user?.avatar ? (
             <Text style={styles.avatarEmoji}>{user.avatar}</Text>
           ) : (
-            <User size={48} color="#6366F1" />
+            <User size={48} color={theme.primary} />
           )}
         </View>
-        <Text style={styles.userName}>{user?.name || 'Guest'}</Text>
-        <Text style={styles.userEmail}>{user?.email || 'Not logged in'}</Text>
+        <Text style={[styles.userName, { color: theme.text }]}>{user?.name || 'Guest'}</Text>
+        <Text style={[styles.userEmail, { color: theme.textSecondary }]}>{user?.email || 'Not logged in'}</Text>
 
         <View style={[styles.statusBadge, { backgroundColor: status.color + '20' }]}>
           <status.icon size={14} color={status.color} />
@@ -223,64 +227,62 @@ const [refreshing, setRefreshing] = useState(false);
 
       {/* Stats */}
       <View style={styles.statsGrid}>
-        <View style={styles.statCard}>
-          <Text style={styles.statValue}>{`${Math.round((dashboardSummary?.minutesToday || 0) / 60)}h`}</Text>
-          <Text style={styles.statLabel}>Productivity</Text>
+        <View style={[styles.statCard, { backgroundColor: theme.backgroundSecondary, shadowColor: theme.cardShadow }]}>
+          <Text style={[styles.statValue, { color: theme.text }]}>{`${Math.round((dashboardSummary?.minutesToday || 0) / 60)}h`}</Text>
+          <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Productivity</Text>
         </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statValue}>{`${dashboardSummary?.currentStreakDays || 0}d`}</Text>
-          <Text style={styles.statLabel}>Streak</Text>
+        <View style={[styles.statCard, { backgroundColor: theme.backgroundSecondary, shadowColor: theme.cardShadow }]}>
+          <Text style={[styles.statValue, { color: theme.text }]}>{`${dashboardSummary?.currentStreakDays || 0}d`}</Text>
+          <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Streak</Text>
         </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statValue}>{`${Math.round(sessions.reduce((a, s) => a + s.duration, 0) / 60)}h`}</Text>
-          <Text style={styles.statLabel}>Total</Text>
+        <View style={[styles.statCard, { backgroundColor: theme.backgroundSecondary, shadowColor: theme.cardShadow }]}>
+          <Text style={[styles.statValue, { color: theme.text }]}>{`${Math.round(sessions.reduce((a, s) => a + s.duration, 0) / 60)}h`}</Text>
+          <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Total</Text>
         </View>
       </View>
 
       {/* Sync Section */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Cloud Sync</Text>
-        <View style={styles.card}>
+        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Cloud Sync</Text>
+        <View style={[styles.card, { backgroundColor: theme.backgroundSecondary, shadowColor: theme.cardShadow }]}>
           <View style={styles.syncRow}>
             <View>
-              <Text style={styles.syncLabel}>Last synced</Text>
-              <Text style={styles.syncValue}>
+              <Text style={[styles.syncLabel, { color: theme.textSecondary }]}>Last synced</Text>
+              <Text style={[styles.syncValue, { color: theme.text }]}>
                 {lastSyncTime ? lastSyncTime.toLocaleTimeString() : 'Never'}
               </Text>
               {pendingSyncs > 0 && (
-                <Text style={styles.pendingText}>
+                <Text style={[styles.pendingText, { color: theme.warning }]}>
                   {pendingSyncs} pending change{pendingSyncs > 1 ? 's' : ''}
                 </Text>
               )}
             </View>
             <TouchableOpacity
-              style={[styles.syncBtn, isSyncing && styles.syncBtnDisabled]}
+              style={[styles.syncBtn, { backgroundColor: theme.primaryLight }, isSyncing && styles.syncBtnDisabled]}
               onPress={performSync}
               disabled={isSyncing}
             >
-              <RefreshCw size={20} color={isSyncing ? '#94a3b8' : '#6366F1'} />
+              <RefreshCw size={20} color={isSyncing ? theme.textTertiary : theme.primary} />
             </TouchableOpacity>
           </View>
 
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: theme.borderLight }]} />
 
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Database</Text>
+            <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Database</Text>
             <View style={styles.statusItem}>
-              <Database size={14} color={'#22c55e'} />
-              <Text style={[styles.infoValue, { color: '#22c55e' }]}>
-                Connected
-              </Text>
+              <Database size={14} color={theme.success} />
+              <Text style={[styles.infoValue, { color: theme.success }]}>Connected</Text>
             </View>
           </View>
 
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: theme.borderLight }]} />
 
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Server</Text>
+            <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Server</Text>
             <View style={styles.statusItem}>
-              <Wifi size={14} color={isServerAvailable ? '#22c55e' : '#ef4444'} />
-              <Text style={[styles.infoValue, { color: isServerAvailable ? '#22c55e' : '#ef4444' }]}>
+              <Wifi size={14} color={isServerAvailable ? theme.success : theme.danger} />
+              <Text style={[styles.infoValue, { color: isServerAvailable ? theme.success : theme.danger }]}>
                 {isServerAvailable ? 'Online' : 'Offline'}
               </Text>
             </View>
@@ -290,23 +292,23 @@ const [refreshing, setRefreshing] = useState(false);
 
       {/* Settings */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Account</Text>
-        <View style={styles.card}>
+        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Account</Text>
+        <View style={[styles.card, { backgroundColor: theme.backgroundSecondary, shadowColor: theme.cardShadow }]}>
           <TouchableOpacity style={styles.menuItem}>
-            <Edit3 size={20} color="#64748b" />
-            <Text style={styles.menuText}>Edit Profile</Text>
+            <Edit3 size={20} color={theme.textSecondary} />
+            <Text style={[styles.menuText, { color: theme.text }]}>Edit Profile</Text>
           </TouchableOpacity>
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: theme.borderLight }]} />
           <TouchableOpacity style={styles.menuItem}>
-            <Shield size={20} color="#64748b" />
-            <Text style={styles.menuText}>Privacy & Security</Text>
+            <Shield size={20} color={theme.textSecondary} />
+            <Text style={[styles.menuText, { color: theme.text }]}>Privacy & Security</Text>
           </TouchableOpacity>
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: theme.borderLight }]} />
           <TouchableOpacity style={styles.menuItem} onPress={toggleTheme}>
-            {themePref === 'auto' ? <Smartphone size={20} color="#64748b" /> : themePref === 'dark' ? <Moon size={20} color="#64748b" /> : <Sun size={20} color="#64748b" />}
-            <Text style={styles.menuText}>Theme: {themePref.charAt(0).toUpperCase() + themePref.slice(1)}</Text>
+            {themePref === 'auto' ? <Smartphone size={20} color={theme.textSecondary} /> : themePref === 'dark' ? <Moon size={20} color={theme.textSecondary} /> : <Sun size={20} color={theme.textSecondary} />}
+            <Text style={[styles.menuText, { color: theme.text }]}>Theme: {themePref.charAt(0).toUpperCase() + themePref.slice(1)}</Text>
           </TouchableOpacity>
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: theme.borderLight }]} />
           <TouchableOpacity
             style={styles.menuItem}
             onPress={() => {
@@ -316,48 +318,47 @@ const [refreshing, setRefreshing] = useState(false);
                   text: 'Clear',
                   style: 'destructive',
                   onPress: async () => {
-                    // Note: This would need a clearAll method in dbService
                     Alert.alert('Not Implemented', 'Clear all functionality coming soon.');
                   },
                 },
               ]);
             }}
           >
-            <Database size={20} color="#64748b" />
-            <Text style={styles.menuText}>Clear Local Data</Text>
+            <Database size={20} color={theme.textSecondary} />
+            <Text style={[styles.menuText, { color: theme.text }]}>Clear Local Data</Text>
           </TouchableOpacity>
         </View>
       </View>
 
       {/* App Info */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>About</Text>
-        <View style={styles.card}>
-          <Text style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Version</Text>
-            <Text style={styles.infoValue}>1.0.0</Text>
-          </Text>
-          <View style={styles.divider} />
-          <Text style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Database</Text>
+        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>About</Text>
+        <View style={[styles.card, { backgroundColor: theme.backgroundSecondary, shadowColor: theme.cardShadow }]}>
+          <View style={styles.infoRow}>
+            <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Version</Text>
+            <Text style={[styles.infoValue, { color: theme.text }]}>1.0.0</Text>
+          </View>
+          <View style={[styles.divider, { backgroundColor: theme.borderLight }]} />
+          <View style={styles.infoRow}>
+            <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Database</Text>
             <Text style={[styles.infoValue, { color: status.color }]}>SQLite</Text>
-          </Text>
-          <View style={styles.divider} />
-          <Text style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Sync Status</Text>
+          </View>
+          <View style={[styles.divider, { backgroundColor: theme.borderLight }]} />
+          <View style={styles.infoRow}>
+            <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Sync Status</Text>
             <Text style={[styles.infoValue, { color: status.color }]}>{status.text}</Text>
-          </Text>
+          </View>
         </View>
       </View>
 
       {/* Auth Button */}
       {isAuthenticated ? (
-        <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
-          <LogOut size={20} color="#ef4444" />
-          <Text style={styles.logoutBtnText}>Logout</Text>
+        <TouchableOpacity style={[styles.logoutBtn, { backgroundColor: theme.dangerLight }]} onPress={handleLogout}>
+          <LogOut size={20} color={theme.danger} />
+          <Text style={[styles.logoutBtnText, { color: theme.danger }]}>Logout</Text>
         </TouchableOpacity>
       ) : (
-        <TouchableOpacity style={styles.loginBtn} onPress={() => setShowAuthModal(true)}>
+        <TouchableOpacity style={[styles.loginBtn, { backgroundColor: theme.primary }]} onPress={() => setShowAuthModal(true)}>
           <Text style={styles.loginBtnText}>Login / Register</Text>
         </TouchableOpacity>
       )}
@@ -369,24 +370,25 @@ const [refreshing, setRefreshing] = useState(false);
         transparent
         onRequestClose={() => { setShowAuthModal(false); resetForm(); }}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modal}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{isLogin ? 'Welcome Back' : 'Create Account'}</Text>
+        <View style={[styles.modalOverlay, { backgroundColor: theme.overlay }]}>
+          <View style={[styles.modal, { backgroundColor: theme.backgroundSecondary }]}>
+            <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>{isLogin ? 'Welcome Back' : 'Create Account'}</Text>
               <TouchableOpacity onPress={() => { setShowAuthModal(false); resetForm(); }}>
-                <Text style={styles.closeBtn}>✕</Text>
+                <Text style={[styles.closeBtn, { color: theme.textSecondary }]}>✕</Text>
               </TouchableOpacity>
             </View>
 
             <ScrollView style={styles.modalBody}>
               {!isLogin && (
                 <View style={styles.formGroup}>
-                  <Text style={styles.label}>Full Name</Text>
-                  <View style={styles.inputWrapper}>
-                    <User size={18} color="#64748b" />
+                  <Text style={[styles.label, { color: theme.text }]}>Full Name</Text>
+                  <View style={[styles.inputWrapper, { borderColor: theme.border, backgroundColor: theme.backgroundTertiary }]}>
+                    <User size={18} color={theme.textSecondary} />
                     <TextInput
-                      style={styles.input}
+                      style={[styles.input, { color: theme.text }]}
                       placeholder="John Doe"
+                      placeholderTextColor={theme.textTertiary}
                       value={name}
                       onChangeText={setName}
                       autoCapitalize="words"
@@ -396,12 +398,13 @@ const [refreshing, setRefreshing] = useState(false);
               )}
 
               <View style={styles.formGroup}>
-                <Text style={styles.label}>Email</Text>
-                <View style={styles.inputWrapper}>
-                  <Mail size={18} color="#64748b" />
+                <Text style={[styles.label, { color: theme.text }]}>Email</Text>
+                <View style={[styles.inputWrapper, { borderColor: theme.border, backgroundColor: theme.backgroundTertiary }]}>
+                  <Mail size={18} color={theme.textSecondary} />
                   <TextInput
-                    style={styles.input}
+                    style={[styles.input, { color: theme.text }]}
                     placeholder="you@example.com"
+                    placeholderTextColor={theme.textTertiary}
                     value={email}
                     onChangeText={setEmail}
                     autoCapitalize="none"
@@ -411,12 +414,13 @@ const [refreshing, setRefreshing] = useState(false);
               </View>
 
               <View style={styles.formGroup}>
-                <Text style={styles.label}>Password</Text>
-                <View style={styles.inputWrapper}>
-                  <Lock size={18} color="#64748b" />
+                <Text style={[styles.label, { color: theme.text }]}>Password</Text>
+                <View style={[styles.inputWrapper, { borderColor: theme.border, backgroundColor: theme.backgroundTertiary }]}>
+                  <Lock size={18} color={theme.textSecondary} />
                   <TextInput
-                    style={styles.input}
+                    style={[styles.input, { color: theme.text }]}
                     placeholder="••••••••"
+                    placeholderTextColor={theme.textTertiary}
                     value={password}
                     onChangeText={setPassword}
                     secureTextEntry
@@ -425,7 +429,7 @@ const [refreshing, setRefreshing] = useState(false);
               </View>
 
               <TouchableOpacity
-                style={[styles.authBtn, (!email || !password || (!isLogin && !name)) && styles.authBtnDisabled]}
+                style={[styles.authBtn, { backgroundColor: theme.primary }, (!email || !password || (!isLogin && !name)) && [styles.authBtnDisabled, { backgroundColor: theme.textTertiary }]]}
                 onPress={handleAuth}
                 disabled={isLoading || !email || !password || (!isLogin && !name)}
               >
@@ -437,9 +441,9 @@ const [refreshing, setRefreshing] = useState(false);
               </TouchableOpacity>
 
               <TouchableOpacity style={styles.switchModeBtn} onPress={toggleAuthMode}>
-                <Text style={styles.switchModeText}>
+                <Text style={[styles.switchModeText, { color: theme.textSecondary }]}>
                   {isLogin ? "Don't have an account? " : 'Already have an account? '}
-                  <Text style={styles.switchModeLink}>
+                  <Text style={[styles.switchModeLink, { color: theme.primary }]}>
                     {isLogin ? 'Register' : 'Login'}
                   </Text>
                 </Text>
@@ -455,174 +459,54 @@ const [refreshing, setRefreshing] = useState(false);
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  header: {
-    alignItems: 'center',
-    padding: 30,
-    paddingTop: 20,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
-  avatar: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 16,
-    borderWidth: 3,
-    borderColor: '#eef2ff',
-  },
+  container: { flex: 1 },
+  header: { alignItems: 'center', padding: 30, paddingTop: 20, borderBottomWidth: 1 },
+  avatar: { width: 100, height: 100, borderRadius: 50, justifyContent: 'center', alignItems: 'center', marginBottom: 16, borderWidth: 3 },
   avatarEmoji: { fontSize: 48 },
-  userName: { fontSize: 24, fontWeight: 'bold', color: '#0f172a', marginBottom: 4 },
-  userEmail: { fontSize: 15, color: '#64748b', marginBottom: 16 },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  userName: { fontSize: 24, fontWeight: 'bold', marginBottom: 4 },
+  userEmail: { fontSize: 15, marginBottom: 16 },
+  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
   statusText: { fontSize: 12, fontWeight: '600' },
 
-  statsGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    padding: 20,
-    marginTop: -20,
-  },
-  statCard: {
-    backgroundColor: '#fff',
-    padding: 20,
-    borderRadius: 12,
-    alignItems: 'center',
-    flex: 1,
-    marginHorizontal: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  statValue: { fontSize: 22, fontWeight: 'bold', color: '#0f172a' },
-  statLabel: { fontSize: 12, color: '#64748b', marginTop: 4 },
+  statsGrid: { flexDirection: 'row', justifyContent: 'space-around', padding: 20, marginTop: -20 },
+  statCard: { padding: 20, borderRadius: 12, alignItems: 'center', flex: 1, marginHorizontal: 4, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2 },
+  statValue: { fontSize: 22, fontWeight: 'bold' },
+  statLabel: { fontSize: 12, marginTop: 4 },
 
-  section: { marginTop: 20, paddingHorizontal: 20 },
-  sectionTitle: { fontSize: 16, fontWeight: '600', color: '#64748b', marginBottom: 12, textTransform: 'uppercase', letterSpacing: 0.5 },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  syncRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-  },
-  syncLabel: { fontSize: 14, color: '#64748b', marginBottom: 4 },
-  syncValue: { fontSize: 16, fontWeight: '600', color: '#0f172a' },
-  pendingText: { fontSize: 12, color: '#f59e0b', marginTop: 2 },
-  syncBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#eef2ff',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  section: { marginTop: 16, paddingHorizontal: 16 },
+  sectionTitle: { fontSize: 13, fontWeight: '700', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.8 },
+  card: { borderRadius: 16, overflow: 'hidden', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 2 },
+  syncRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16 },
+  syncLabel: { fontSize: 14, marginBottom: 4 },
+  syncValue: { fontSize: 16, fontWeight: '600' },
+  pendingText: { fontSize: 12, marginTop: 2 },
+  syncBtn: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
   syncBtnDisabled: { opacity: 0.6 },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 16,
-  },
-  menuText: { fontSize: 16, color: '#0f172a' },
-  divider: { height: 1, backgroundColor: '#f1f5f9', marginLeft: 48 },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    padding: 16,
-  },
-  infoLabel: { fontSize: 15, color: '#64748b' },
-  infoValue: { fontSize: 15, fontWeight: '600', color: '#0f172a' },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
+  menuText: { fontSize: 16 },
+  divider: { height: 1, marginLeft: 48 },
+  infoRow: { flexDirection: 'row', justifyContent: 'space-between', padding: 16 },
+  infoLabel: { fontSize: 15 },
+  infoValue: { fontSize: 15, fontWeight: '600' },
   statusItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-
-  loginBtn: {
-    backgroundColor: '#0f172a',
-    margin: 20,
-    padding: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
+  loginBtn: { margin: 20, padding: 16, borderRadius: 16, alignItems: 'center' },
   loginBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  logoutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#fee2e2',
-    margin: 20,
-    marginTop: 10,
-    padding: 16,
-    borderRadius: 12,
-  },
-  logoutBtnText: { color: '#ef4444', fontSize: 16, fontWeight: '600' },
-
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modal: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: SCREEN_HEIGHT * 0.9,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
-  modalTitle: { fontSize: 20, fontWeight: 'bold', color: '#0f172a' },
-  closeBtn: { fontSize: 24, color: '#64748b' },
+  logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, margin: 20, marginTop: 10, padding: 16, borderRadius: 16 },
+  logoutBtnText: { fontSize: 16, fontWeight: '600' },
+  modalOverlay: { flex: 1, justifyContent: 'flex-end' },
+  modal: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: SCREEN_HEIGHT * 0.9 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1 },
+  modalTitle: { fontSize: 20, fontWeight: 'bold' },
+  closeBtn: { fontSize: 24 },
 
   modalBody: { padding: 20 },
   formGroup: { marginBottom: 20 },
-  inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: '#fff',
-  },
-  input: { flex: 1, marginLeft: 12, fontSize: 16, color: '#0f172a' },
-  authBtn: {
-    backgroundColor: '#0f172a',
-    padding: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  authBtnDisabled: { backgroundColor: '#94a3b8' },
+  inputWrapper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  input: { flex: 1, marginLeft: 12, fontSize: 16 },
+  authBtn: { padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 8 },
+  authBtnDisabled: {},
   authBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   switchModeBtn: { marginTop: 16, alignItems: 'center' },
-  switchModeText: { fontSize: 14, color: '#64748b' },
-  switchModeLink: { color: '#6366F1', fontWeight: '600' },
+  switchModeText: { fontSize: 14 },
+  switchModeLink: { fontWeight: '600' },
 });

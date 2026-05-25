@@ -87,6 +87,8 @@ const [refreshing, setRefreshing] = useState(false);
   const maxMin = Math.max(...weeklyData.map(d => (d as any).min || 0));
 
   const barAnims = useRef(weeklyData.map(() => new Animated.Value(0))).current;
+  const contentOpacity = useRef(new Animated.Value(0)).current;
+  const contentSlide = useRef(new Animated.Value(20)).current;
 
   React.useEffect(() => {
     weeklyData.forEach((_, i) => {
@@ -98,6 +100,10 @@ const [refreshing, setRefreshing] = useState(false);
         useNativeDriver: false,
       }).start();
     });
+    Animated.parallel([
+      Animated.timing(contentOpacity, { toValue: 1, duration: 500, useNativeDriver: false }),
+      Animated.timing(contentSlide, { toValue: 0, duration: 500, easing: Easing.out(Easing.ease), useNativeDriver: false }),
+    ]).start();
   }, []);
 
   useEffect(() => {
@@ -219,6 +225,7 @@ const [refreshing, setRefreshing] = useState(false);
         </>
       )}
 
+      <Animated.View style={{ opacity: contentOpacity, transform: [{ translateY: contentSlide }] }}>
       <View style={styles.statsGrid}>
         <StatCard
           icon={Clock}
@@ -386,6 +393,7 @@ const [refreshing, setRefreshing] = useState(false);
           </View>
         </View>
       </View>
+      </Animated.View>
 </ScrollView>
       {/* Schedule modal */}
       <Modal
