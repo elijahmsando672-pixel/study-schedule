@@ -1,9 +1,20 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, SafeAreaView, useColorScheme, Animated, Easing, RefreshControl, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, SafeAreaView, useColorScheme, Animated, Easing, RefreshControl, ActivityIndicator, Modal } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Clock, Flame, Calendar, Target, PlusCircle } from 'lucide-react-native';
+import { Clock, Flame, Calendar, Target, PlusCircle, Plus, X } from 'lucide-react-native';
 import { useStore } from '@/store/useStore';
 import { useAppTheme } from '@/hooks/use-app-theme';
+
+const MOTIVATIONAL_QUOTES = [
+  "Small progress daily becomes big results.",
+  "3 sessions today keeps the streak alive.",
+  "The secret of getting ahead is getting started.",
+  "Consistency is what transforms average into excellence.",
+  "Your future self will thank you for today's effort.",
+  "The best time to study was yesterday. The next best time is now.",
+  "Discipline is choosing between what you want now and what you want most.",
+  "Study hard, stay humble, and let your streaks speak for themselves.",
+];
 
 const WEEKLY_DATA = [
   { day: 'Sun', min: 0 }, { day: 'Mon', min: 25 }, { day: 'Tue', min: 50 },
@@ -48,12 +59,14 @@ export default function DashboardScreen() {
   const colorScheme = useColorScheme();
   const theme = useAppTheme();
   const {
+    user,
     subjects,
     dashboardSummary,
     weeklyProgress,
     subjectProgress,
     todaySchedule,
     addSession,
+    addScheduleSlot,
     loadSubjects,
     loadDashboardData,
     isLoading,
@@ -62,6 +75,10 @@ export default function DashboardScreen() {
   const [subjectId, setSubjectId] = useState('');
   const [duration, setDuration] = useState('');
 const [refreshing, setRefreshing] = useState(false);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [scheduleSubjectId, setScheduleSubjectId] = useState('');
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
 
   const weeklyData = weeklyProgress.length > 0
     ? weeklyProgress.map(d => ({ day: d.dayLabel, min: d.minutes }))
@@ -115,11 +132,42 @@ const [refreshing, setRefreshing] = useState(false);
     }
   };
 
+  const handleAddScheduleSlot = async () => {
+    if (!scheduleSubjectId || !startTime || !endTime) {
+      Alert.alert('Error', 'Please fill in all fields');
+      return;
+    }
+
+    try {
+      await addScheduleSlot({
+        subjectId: parseInt(scheduleSubjectId),
+        dayOfWeek: new Date().getDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6,
+        startTime,
+        endTime,
+        isActive: true,
+      });
+      Alert.alert('Success', 'Study session added to schedule!');
+      setShowScheduleModal(false);
+      setScheduleSubjectId('');
+      setStartTime('');
+      setEndTime('');
+      loadDashboardData();
+    } catch (error) {
+      console.error('Error adding schedule slot:', error);
+      Alert.alert('Error', 'Failed to add schedule slot');
+    }
+  };
+
   const greeting = useMemo(() => {
     const hour = new Date().getHours();
-    if (hour < 12) return 'Good Morning';
-    if (hour < 17) return 'Good Afternoon';
-    return 'Good Evening';
+    const prefix = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
+    const name = user?.name ? `, ${user.name.split(' ')[0]} 👋` : '';
+    return `${prefix}${name}`;
+  }, [user]);
+
+  const quote = useMemo(() => {
+    const day = new Date().getDate();
+    return MOTIVATIONAL_QUOTES[day % MOTIVATIONAL_QUOTES.length];
   }, []);
 
   const formatDate = () => {
@@ -167,6 +215,7 @@ const [refreshing, setRefreshing] = useState(false);
         <>
           <Text style={[styles.greeting, { color: theme.text }]}>{greeting}</Text>
           <Text style={[styles.date, { color: theme.textSecondary }]}>{formatDate()}</Text>
+          <Text style={[styles.quote, { color: theme.textTertiary }]}>{quote}</Text>
         </>
       )}
 
@@ -237,18 +286,32 @@ const [refreshing, setRefreshing] = useState(false);
 
           <View style={[styles.card, { backgroundColor: theme.backgroundSecondary }]}>
             <Text style={[styles.cardTitle, { color: theme.text }]}>Subject Progress</Text>
-            {subjectsData.map((sub: any) => (
-              <View key={sub.subjectId} style={styles.subjectItem}>
-                <View style={styles.subjectRow}>
-                  <View style={[styles.dot, { backgroundColor: sub.color }]} />
-                  <Text style={[styles.subjectName, { color: theme.text }]}>{sub.subjectName}</Text>
-                  <Text style={[styles.subjectMeta, { color: theme.textSecondary }]}>
-                    {Math.round(sub.minutesThisWeek / 60)}h / {Math.round(sub.goalMinutesPerWeek / 60)}h
-                  </Text>
+            {subjectsData.map((sub: any) => {
+              const subjectInfo = subjects.find(s => s.id === sub.subjectId);
+              const nextTopic = subjectInfo?.studyGuide
+                ? subjectInfo.studyGuide.split('\n').find(l => l.trim().startsWith('#'))?.replace(/^#+\s*/, '')?.trim()
+                : null;
+              return (
+                <View key={sub.subjectId} style={[styles.subjectCard, { borderLeftColor: sub.color }]}>
+                  <View style={styles.subjectCardHeader}>
+                    <View style={styles.subjectCardTitleRow}>
+                      <View style={[styles.subjectCardDot, { backgroundColor: sub.color }]} />
+                      <Text style={[styles.subjectCardName, { color: theme.text }]}>{sub.subjectName}</Text>
+                    </View>
+                    <Text style={[styles.subjectCardHours, { color: theme.textSecondary }]}>
+                      {Math.round(sub.minutesThisWeek / 60)}h / {Math.round(sub.goalMinutesPerWeek / 60)}h
+                    </Text>
+                  </View>
+                  <ProgressBar progress={sub.percent} fillColor={sub.color} bgColor={theme.backgroundTertiary} />
+                  {nextTopic && (
+                    <Text style={[styles.subjectCardNext, { color: theme.textTertiary }]}>
+                      Next: {nextTopic}
+                    </Text>
+                  )}
+                  <Text style={[styles.subjectCardPercent, { color: sub.color }]}>{sub.percent}%</Text>
                 </View>
-                <ProgressBar progress={sub.percent} fillColor={sub.color} bgColor={theme.backgroundTertiary} />
-              </View>
-            ))}
+              );
+            })}
           </View>
         </View>
 
@@ -300,21 +363,97 @@ const [refreshing, setRefreshing] = useState(false);
           <View style={[styles.card, { backgroundColor: theme.backgroundSecondary }]}>
             <Text style={[styles.cardTitle, { color: theme.text }]}>Today&apos;s Schedule</Text>
             {todaySchedule.length === 0 ? (
-              <Text style={[styles.emptySchedule, { color: theme.textTertiary }]}>No sessions scheduled</Text>
+              <TouchableOpacity style={styles.addScheduleCta} onPress={() => setShowScheduleModal(true)}>
+                <Plus size={20} color={theme.primary} />
+                <Text style={[styles.addScheduleCtaText, { color: theme.primary }]}>Add Study Session</Text>
+              </TouchableOpacity>
             ) : (
-              todaySchedule.map((slot, i) => (
-                <View key={i} style={[styles.scheduleItem, { backgroundColor: theme.successLight, borderLeftColor: theme.success }]}>
-                  <Text style={[styles.scheduleSubject, { color: isDark ? theme.success : '#064e3b' }]}>{slot.subjectName}</Text>
-                  <Text style={[styles.scheduleTime, { color: isDark ? theme.success : '#047857' }]}>
-                    {slot.startTime} - {slot.endTime}
-                  </Text>
-                </View>
-              ))
+              <>
+                {todaySchedule.map((slot, i) => (
+                  <View key={i} style={[styles.scheduleItem, { backgroundColor: theme.successLight, borderLeftColor: theme.success }]}>
+                    <Text style={[styles.scheduleSubject, { color: isDark ? theme.success : '#064e3b' }]}>{slot.subjectName}</Text>
+                    <Text style={[styles.scheduleTime, { color: isDark ? theme.success : '#047857' }]}>
+                      {slot.startTime} - {slot.endTime}
+                    </Text>
+                  </View>
+                ))}
+                <TouchableOpacity style={styles.addScheduleMini} onPress={() => setShowScheduleModal(true)}>
+                  <Plus size={14} color={theme.primary} />
+                  <Text style={[styles.addScheduleMiniText, { color: theme.primary }]}>Add another</Text>
+                </TouchableOpacity>
+              </>
             )}
           </View>
         </View>
       </View>
 </ScrollView>
+      {/* Schedule modal */}
+      <Modal
+        visible={showScheduleModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowScheduleModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modal, { backgroundColor: theme.backgroundSecondary }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>Add Study Session</Text>
+              <TouchableOpacity onPress={() => setShowScheduleModal(false)}>
+                <X size={24} color={theme.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.modalBody}>
+              <Text style={[styles.modalLabel, { color: theme.text }]}>Subject</Text>
+              <View style={styles.select}>
+                {subjects.map(s => (
+                  <TouchableOpacity
+                    key={s.id}
+                    style={[
+                      styles.selectOption,
+                      { backgroundColor: theme.backgroundTertiary },
+                      scheduleSubjectId === s.id.toString() && [styles.selectOptionActive, { backgroundColor: theme.text }],
+                    ]}
+                    onPress={() => setScheduleSubjectId(s.id.toString())}
+                  >
+                    <View style={[styles.colorDot, { backgroundColor: s.color }]} />
+                    <Text
+                      style={[
+                        styles.selectText,
+                        { color: theme.text },
+                        scheduleSubjectId === s.id.toString() && [styles.selectTextActive, { color: theme.background }],
+                      ]}
+                    >
+                      {s.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text style={[styles.modalLabel, { color: theme.text }]}>Start Time</Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: theme.backgroundTertiary, borderColor: theme.border, color: theme.text }]}
+                placeholder="e.g. 14:00"
+                placeholderTextColor={theme.textTertiary}
+                value={startTime}
+                onChangeText={setStartTime}
+              />
+
+              <Text style={[styles.modalLabel, { color: theme.text }]}>End Time</Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: theme.backgroundTertiary, borderColor: theme.border, color: theme.text }]}
+                placeholder="e.g. 15:30"
+                placeholderTextColor={theme.textTertiary}
+                value={endTime}
+                onChangeText={setEndTime}
+              />
+
+              <TouchableOpacity style={[styles.logBtn, { backgroundColor: theme.primary, marginTop: 16 }]} onPress={handleAddScheduleSlot}>
+                <Text style={styles.logBtnText}>Add to Schedule</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -328,8 +467,9 @@ function calculateGoalPercent(summary: any): number {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
-  greeting: { fontSize: 28, fontWeight: 'bold', color: '#0f172a', padding: 20, paddingTop: 20 },
-  date: { fontSize: 14, color: '#64748b', marginBottom: 20, paddingHorizontal: 20 },
+  greeting: { fontSize: 28, fontWeight: 'bold', color: '#0f172a', padding: 20, paddingTop: 20, paddingBottom: 0 },
+  date: { fontSize: 14, color: '#64748b', paddingHorizontal: 20 },
+  quote: { fontSize: 13, fontStyle: 'italic', color: '#94a3b8', paddingHorizontal: 20, marginBottom: 20, marginTop: 4 },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 20 },
   statCard: {
     width: '48%',
@@ -352,13 +492,19 @@ const styles = StyleSheet.create({
   bar: { width: '100%', borderRadius: 12 },
   barLabel: { fontSize: 12, marginTop: 8 },
   barValue: { fontSize: 10, marginBottom: 4 },
-  subjectItem: { marginBottom: 16 },
-  subjectRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  dot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
-  subjectName: { flex: 1, fontSize: 14, fontWeight: '500' },
-  subjectMeta: { fontSize: 14 },
-  progressBg: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 4 },
+  subjectCard: {
+    marginBottom: 12, borderLeftWidth: 3, borderLeftColor: '#6366F1',
+    paddingLeft: 12, paddingVertical: 4, position: 'relative',
+  },
+  subjectCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  subjectCardTitleRow: { flexDirection: 'row', alignItems: 'center', flex: 1 },
+  subjectCardDot: { width: 10, height: 10, borderRadius: 5, marginRight: 8 },
+  subjectCardName: { fontSize: 15, fontWeight: '600' },
+  subjectCardHours: { fontSize: 13 },
+  subjectCardNext: { fontSize: 11, marginTop: 6, fontStyle: 'italic' },
+  subjectCardPercent: { position: 'absolute', right: 0, top: 4, fontSize: 13, fontWeight: '700' },
+  progressBg: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 3 },
   form: { gap: 12 },
   label: { fontSize: 14, fontWeight: '500' },
   select: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -374,6 +520,19 @@ const styles = StyleSheet.create({
   scheduleSubject: { fontWeight: '600' },
   scheduleTime: { fontSize: 14 },
   emptySchedule: { fontSize: 14 },
+  addScheduleCta: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    paddingVertical: 20, borderWidth: 2, borderStyle: 'dashed', borderRadius: 12, borderColor: '#6366F1', opacity: 0.7,
+  },
+  addScheduleCtaText: { fontSize: 15, fontWeight: '600' },
+  addScheduleMini: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingTop: 8 },
+  addScheduleMiniText: { fontSize: 13, fontWeight: '500' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modal: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '80%', padding: 20 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
+  modalTitle: { fontSize: 20, fontWeight: 'bold' },
+  modalBody: { gap: 12 },
+  modalLabel: { fontSize: 14, fontWeight: '500' },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40 },
   loadingText: { fontSize: 14, color: '#64748b', marginTop: 12 },
 });

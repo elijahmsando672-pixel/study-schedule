@@ -552,6 +552,7 @@ class DatabaseService {
 
   // Goal methods
   async getGoals(): Promise<Goal[]> {
+    if (this.isWeb) return this.webStore!.getAll<Goal>('goals');
     if (!this.db) throw new Error('Database not initialized');
     const rows = await this.db.getAllAsync<any>('SELECT * FROM goals');
     return rows.map(row => ({

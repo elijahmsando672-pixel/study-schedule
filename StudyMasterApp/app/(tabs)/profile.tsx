@@ -20,6 +20,7 @@ import { api } from '@/services/api';
 import { dbService } from '@/services/database';
 import { syncService } from '@/services/sync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { setThemePreference } from '@/hooks/use-color-scheme';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -184,7 +185,7 @@ const [refreshing, setRefreshing] = useState(false);
     const nextIndex = (order.indexOf(themePref) + 1) % 3;
     const next = order[nextIndex];
     setThemePref(next);
-    AsyncStorage.setItem('themePreference', next);
+    setThemePreference(next);
   };
 
   const status = getConnectionStatus();

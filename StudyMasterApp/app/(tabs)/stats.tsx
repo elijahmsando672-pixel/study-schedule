@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Share } from 'react-native';
-import { BarChart3, Target, Trophy, TrendingUp, Calendar, Clock, Flame, Download, Award, Lock } from 'lucide-react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Share, Modal, TextInput, Alert, ActivityIndicator } from 'react-native';
+import { BarChart3, Target, Trophy, TrendingUp, Calendar, Clock, Flame, Download, Award, Lock, Plus, Edit3, Trash2, X } from 'lucide-react-native';
 import { useStore } from '@/store/useStore';
 import { useAppTheme } from '@/hooks/use-app-theme';
 
@@ -16,7 +16,7 @@ const BADGES = [
     const todayTasks = tasks.filter((t: any) => t.date === today);
     return todayTasks.length > 0 && todayTasks.every((t: any) => t.status === 'completed');
   }},
-  { id: 'five_subjects', name: 'Scholar', desc: 'Add 5 subjects', icon: 'S', check: (_: any[], __: number, ___: number, ____: any[], _____: any[], subjects: any[]) => subjects.length >= 5 },
+  { id: 'five_subjects', name: 'Scholar', desc: 'Add 5 subjects', icon: 'S', check: (_: any[], __: number, ___: number, ____: any[], subjects: any[]) => subjects.length >= 5 },
   { id: 'hundred_hours', name: 'Century', desc: 'Study for 100 hours total', icon: '100', check: (_: any[], totalHours: number) => totalHours >= 100 },
 ];
 
@@ -52,11 +52,84 @@ async function exportCSV(sessions: any[], totalHours: number, completionRate: nu
 
 export default function StatsScreen() {
   const theme = useAppTheme();
-  const { tasks, sessions, goals, weeklyProgress, subjectProgress, loadTasks, loadSessions, loadGoals, loadDashboardData } = useStore();
+  const { tasks, sessions, goals, subjects, weeklyProgress, subjectProgress, loadTasks, loadSessions, loadGoals, loadDashboardData, addGoal, updateGoal, deleteGoal } = useStore();
+
+  const [showGoalModal, setShowGoalModal] = useState(false);
+  const [editingGoal, setEditingGoal] = useState<any>(null);
+  const [goalTitle, setGoalTitle] = useState('');
+  const [goalDescription, setGoalDescription] = useState('');
+  const [goalSubjectId, setGoalSubjectId] = useState('');
+  const [goalTargetHours, setGoalTargetHours] = useState('');
+  const [goalDeadline, setGoalDeadline] = useState('');
+  const [goalSaving, setGoalSaving] = useState(false);
 
   useEffect(() => {
     refreshStats();
   }, []);
+
+  const openAddGoal = () => {
+    setEditingGoal(null);
+    setGoalTitle('');
+    setGoalDescription('');
+    setGoalSubjectId('');
+    setGoalTargetHours('');
+    setGoalDeadline('');
+    setShowGoalModal(true);
+  };
+
+  const openEditGoal = (goal: any) => {
+    setEditingGoal(goal);
+    setGoalTitle(goal.title);
+    setGoalDescription(goal.description || '');
+    setGoalSubjectId(goal.subjectId?.toString() || '');
+    setGoalTargetHours(goal.targetHours.toString());
+    setGoalDeadline(goal.deadline || '');
+    setShowGoalModal(true);
+  };
+
+  const handleSaveGoal = async () => {
+    if (!goalTitle || !goalTargetHours) {
+      Alert.alert('Error', 'Title and target hours are required');
+      return;
+    }
+    setGoalSaving(true);
+    try {
+      if (editingGoal) {
+        await updateGoal(editingGoal.id!, {
+          title: goalTitle,
+          description: goalDescription,
+          subjectId: goalSubjectId ? parseInt(goalSubjectId) : undefined,
+          targetHours: parseFloat(goalTargetHours),
+          deadline: goalDeadline || undefined,
+        });
+      } else {
+        await addGoal({
+          title: goalTitle,
+          description: goalDescription,
+          subjectId: goalSubjectId ? parseInt(goalSubjectId) : undefined,
+          targetHours: parseFloat(goalTargetHours),
+          deadline: goalDeadline || undefined,
+        });
+      }
+      setShowGoalModal(false);
+      await loadGoals();
+    } catch (error) {
+      console.error('Error saving goal:', error);
+      Alert.alert('Error', 'Failed to save goal');
+    } finally {
+      setGoalSaving(false);
+    }
+  };
+
+  const handleDeleteGoal = (id: number) => {
+    Alert.alert('Delete Goal', 'Are you sure?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: async () => {
+        await deleteGoal(id);
+        await loadGoals();
+      }},
+    ]);
+  };
 
   const refreshStats = async () => {
     await Promise.all([
@@ -250,6 +323,9 @@ export default function StatsScreen() {
           <View style={styles.cardHeader}>
             <Target size={20} color={theme.primary} />
             <Text style={[styles.cardTitle, { color: theme.text }]}>Goals</Text>
+            <TouchableOpacity style={styles.goalAddBtn} onPress={openAddGoal}>
+              <Plus size={18} color={theme.primary} />
+            </TouchableOpacity>
           </View>
           {goals.length > 0 ? (
             <View style={styles.goalList}>
@@ -262,19 +338,33 @@ export default function StatsScreen() {
                   <View key={goal.id} style={[styles.goalItem, { backgroundColor: theme.backgroundTertiary }]}>
                     <View style={styles.goalInfo}>
                       <Text style={[styles.goalTitle, { color: theme.text }]}>{goal.title}</Text>
+                      <View style={[styles.goalProgressBg, { backgroundColor: theme.background }]}>
+                        <View style={[styles.goalProgressFill, { width: `${percent}%`, backgroundColor: percent >= 100 ? theme.success : theme.info }]} />
+                      </View>
                       <Text style={[styles.goalMeta, { color: theme.textSecondary }]}>
                         {goal.currentHours}h / {goal.targetHours}h
                       </Text>
                     </View>
-                    <View style={[styles.goalStatus, { backgroundColor: getStatusColor(goal.status, theme) }]}>
-                      <Text style={[styles.goalStatusText, { color: theme.text }]}>{goal.status}</Text>
+                    <View style={styles.goalActions}>
+                      <View style={[styles.goalStatus, { backgroundColor: getStatusColor(goal.status, theme) }]}>
+                        <Text style={[styles.goalStatusText, { color: theme.text }]}>{goal.status}</Text>
+                      </View>
+                      <TouchableOpacity onPress={() => openEditGoal(goal)} style={styles.goalActionBtn}>
+                        <Edit3 size={14} color={theme.textSecondary} />
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => handleDeleteGoal(goal.id!)} style={styles.goalActionBtn}>
+                        <Trash2 size={14} color={theme.danger} />
+                      </TouchableOpacity>
                     </View>
                   </View>
                 );
               })}
             </View>
           ) : (
-            <Text style={[styles.noDataText, { color: theme.textTertiary }]}>No goals set</Text>
+            <TouchableOpacity style={styles.goalEmptyCta} onPress={openAddGoal}>
+              <Plus size={20} color={theme.primary} />
+              <Text style={[styles.goalEmptyCtaText, { color: theme.primary }]}>Set your first goal</Text>
+            </TouchableOpacity>
           )}
         </View>
 
@@ -337,6 +427,110 @@ export default function StatsScreen() {
           )}
         </View>
       </ScrollView>
+
+      {/* Goal Modal */}
+      <Modal
+        visible={showGoalModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowGoalModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modal, { backgroundColor: theme.backgroundSecondary }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>
+                {editingGoal ? 'Edit Goal' : 'New Goal'}
+              </Text>
+              <TouchableOpacity onPress={() => setShowGoalModal(false)}>
+                <X size={24} color={theme.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.modalBody}>
+              <Text style={[styles.modalLabel, { color: theme.text }]}>Title *</Text>
+              <TextInput
+                style={[styles.modalInput, { backgroundColor: theme.backgroundTertiary, borderColor: theme.border, color: theme.text }]}
+                placeholder="e.g. Master JavaScript"
+                placeholderTextColor={theme.textTertiary}
+                value={goalTitle}
+                onChangeText={setGoalTitle}
+              />
+
+              <Text style={[styles.modalLabel, { color: theme.text }]}>Description</Text>
+              <TextInput
+                style={[styles.modalInput, { backgroundColor: theme.backgroundTertiary, borderColor: theme.border, color: theme.text, height: 80 }]}
+                placeholder="Optional description"
+                placeholderTextColor={theme.textTertiary}
+                value={goalDescription}
+                onChangeText={setGoalDescription}
+                multiline
+              />
+
+              <Text style={[styles.modalLabel, { color: theme.text }]}>Related Subject</Text>
+              <View style={styles.select}>
+                <TouchableOpacity
+                  style={[styles.selectOption, { backgroundColor: theme.backgroundTertiary }, !goalSubjectId && [styles.selectOptionActive, { backgroundColor: theme.text }]]}
+                  onPress={() => setGoalSubjectId('')}
+                >
+                  <Text style={[styles.selectText, { color: theme.text }, !goalSubjectId && [styles.selectTextActive, { color: theme.background }]]}>None</Text>
+                </TouchableOpacity>
+                {subjects.map(s => (
+                  <TouchableOpacity
+                    key={s.id}
+                    style={[
+                      styles.selectOption,
+                      { backgroundColor: theme.backgroundTertiary },
+                      goalSubjectId === s.id.toString() && [styles.selectOptionActive, { backgroundColor: theme.text }],
+                    ]}
+                    onPress={() => setGoalSubjectId(s.id.toString())}
+                  >
+                    <View style={[styles.subjectDotSm, { backgroundColor: s.color }]} />
+                    <Text
+                      style={[
+                        styles.selectText,
+                        { color: theme.text },
+                        goalSubjectId === s.id.toString() && [styles.selectTextActive, { color: theme.background }],
+                      ]}
+                    >
+                      {s.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text style={[styles.modalLabel, { color: theme.text }]}>Target Hours *</Text>
+              <TextInput
+                style={[styles.modalInput, { backgroundColor: theme.backgroundTertiary, borderColor: theme.border, color: theme.text }]}
+                placeholder="e.g. 20"
+                placeholderTextColor={theme.textTertiary}
+                value={goalTargetHours}
+                onChangeText={setGoalTargetHours}
+                keyboardType="numeric"
+              />
+
+              <Text style={[styles.modalLabel, { color: theme.text }]}>Deadline</Text>
+              <TextInput
+                style={[styles.modalInput, { backgroundColor: theme.backgroundTertiary, borderColor: theme.border, color: theme.text }]}
+                placeholder="YYYY-MM-DD (optional)"
+                placeholderTextColor={theme.textTertiary}
+                value={goalDeadline}
+                onChangeText={setGoalDeadline}
+              />
+
+              <TouchableOpacity
+                style={[styles.saveBtn, { backgroundColor: theme.primary }, goalSaving && styles.saveBtnDisabled]}
+                onPress={handleSaveGoal}
+                disabled={goalSaving}
+              >
+                {goalSaving ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.saveBtnText}>{editingGoal ? 'Update Goal' : 'Create Goal'}</Text>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -430,11 +624,34 @@ const styles = StyleSheet.create({
     backgroundColor: '#f8fafc',
     borderRadius: 8,
   },
-  goalInfo: { flex: 1 },
-  goalTitle: { fontSize: 15, fontWeight: '600', color: '#0f172a' },
-  goalMeta: { fontSize: 13, color: '#64748b', marginTop: 2 },
-  goalStatus: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
+  goalInfo: { flex: 1, marginRight: 8 },
+  goalTitle: { fontSize: 15, fontWeight: '600', color: '#0f172a', marginBottom: 4 },
+  goalProgressBg: { height: 4, borderRadius: 2, overflow: 'hidden', marginBottom: 4 },
+  goalProgressFill: { height: '100%', borderRadius: 2 },
+  goalMeta: { fontSize: 12, color: '#64748b' },
+  goalStatus: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   goalStatusText: { fontSize: 11, fontWeight: '600', textTransform: 'capitalize' },
+  goalActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  goalActionBtn: { padding: 4 },
+  goalAddBtn: { marginLeft: 'auto', padding: 6, borderRadius: 8, backgroundColor: 'transparent' },
+  goalEmptyCta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 20 },
+  goalEmptyCtaText: { fontSize: 15, fontWeight: '600' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modal: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '90%', padding: 20 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
+  modalTitle: { fontSize: 20, fontWeight: 'bold' },
+  modalBody: { gap: 12 },
+  modalLabel: { fontSize: 14, fontWeight: '500', marginBottom: 4 },
+  modalInput: { height: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, fontSize: 16 },
+  select: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  selectOption: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 6 },
+  selectOptionActive: {},
+  selectText: { fontSize: 14 },
+  selectTextActive: {},
+  subjectDotSm: { width: 10, height: 10, borderRadius: 5 },
+  saveBtn: { padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 8 },
+  saveBtnDisabled: { opacity: 0.6 },
+  saveBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
 
   sessionList: { gap: 8 },
   sessionItem: {

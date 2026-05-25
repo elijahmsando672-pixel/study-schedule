@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AppTheme, type ThemeColors } from '@/constants/theme';
 
 export function useAppTheme(): ThemeColors {
