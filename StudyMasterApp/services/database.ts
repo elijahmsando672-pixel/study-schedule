@@ -737,7 +737,7 @@ class DatabaseService {
       [today]
     );
 
-    return { totalMinutes: result[0]?.total || 0 };
+    return { totalMinutes: result?.total || 0 };
   }
 
   async getWeekStats(): Promise<{ totalMinutes: number; sessionCount: number }> {
@@ -748,21 +748,16 @@ class DatabaseService {
     weekStart.setDate(weekStart.getDate() - weekStart.getDay());
     const weekStartStr = weekStart.toISOString().split('T')[0];
 
-    const [totalResult, countResult] = await Promise.all([
-      this.db.getFirstAsync<{ total: number }>(
-        `SELECT COALESCE(SUM(duration), 0) as total FROM sessions WHERE date >= ?`,
-        [weekStartStr]
-      ),
-      this.db.getFirstAsync<{ count: number }>(
-        `SELECT COUNT(*) as count FROM sessions WHERE date >= ?`,
-        [weekStartStr]
-      ),
-    ]);
+    const stats = await this.db.getFirstAsync<{ totalMinutes: number; sessionCount: number }>(
+      `SELECT
+        COALESCE(SUM(duration), 0) as totalMinutes,
+        COUNT(*) as sessionCount
+       FROM sessions
+       WHERE date >= ?`,
+      [weekStartStr]
+    );
 
-    return {
-      totalMinutes: (totalResult as any)?.total || 0,
-      sessionCount: (countResult as any)[0]?.count || 0,
-    };
+    return { totalMinutes: stats?.totalMinutes || 0, sessionCount: stats?.sessionCount || 0 };
   }
 
   async getWeeklyBreakdown(): Promise<Array<{ date: string; dayLabel: string; minutes: number }>> {
