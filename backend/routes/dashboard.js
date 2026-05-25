@@ -59,7 +59,7 @@ router.get('/summary', async (req, res) => {
       return acc + (g.targetHours * 60);
     }, 0) || 600;
 
-     res.json({
+    res.json({
        minutesToday,
        minutesThisWeek,
        sessionsThisWeek,

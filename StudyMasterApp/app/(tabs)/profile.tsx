@@ -11,7 +11,7 @@ import {
   Modal,
   SafeAreaView,
   RefreshControl,
-  SafeAreaView,
+  Dimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { User, Mail, Lock, LogOut, Edit3, Shield, Database, RefreshCw, Wifi, WifiOff, Sun, Moon, Smartphone } from 'lucide-react-native';
@@ -452,6 +452,7 @@ const [refreshing, setRefreshing] = useState(false);
   );
 }
 
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
   header: {
@@ -585,7 +586,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: '90vh',
+    maxHeight: SCREEN_HEIGHT * 0.9,
   },
   modalHeader: {
     flexDirection: 'row',

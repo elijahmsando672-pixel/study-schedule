@@ -12,11 +12,14 @@ import {
   TextInput,
   Animated,
   Easing,
+  Dimensions,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { Play, Pause, Square, Clock, Target, CheckCircle, Coffee, BookOpen, Settings } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
+import { Platform } from 'react-native';
+const isWeb = Platform.OS === 'web';
 import { useStore } from '@/store/useStore';
 import { Task, Priority } from '@/types';
 import { useAppTheme } from '@/hooks/use-app-theme';
@@ -150,10 +153,10 @@ export default function StudyScreen() {
       }
 
       if (completed) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        if (!isWeb) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setShowNotesModal(true);
       } else {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        if (!isWeb) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         Alert.alert('Session Ended', `Logged ${actualMinutes} minutes`, [
           { text: 'OK', onPress: () => resetToStart() },
         ]);
@@ -603,6 +606,7 @@ export default function StudyScreen() {
   );
 }
 
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 24 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
@@ -654,7 +658,7 @@ const styles = StyleSheet.create({
   statText: { fontSize: 14, fontWeight: '500' },
 
   modalOverlay: { flex: 1, justifyContent: 'flex-end' },
-  modal: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '70vh' },
+  modal: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: SCREEN_HEIGHT * 0.7 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1 },
   modalTitle: { fontSize: 20, fontWeight: 'bold' },
   closeBtn: { fontSize: 24, padding: 4 },

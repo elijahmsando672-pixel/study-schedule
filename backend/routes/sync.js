@@ -51,10 +51,24 @@ router.post('/with-conflicts', async (req, res) => {
           syncedIds.push(result.syncId || recordId);
           if (result.conflict) {
             conflicts.push(result.conflict);
-  }
-}
+          }
+        }
+      } catch (error) {
+        console.warn(`Sync failed for ${table} ${recordId}:`, error.message);
+      }
+    }
 
-// eslint-disable-next-line no-unused-vars
+    res.json({
+      syncedIds,
+      conflicts,
+      message: `Synced ${syncedIds.length} changes, ${conflicts.length} conflicts resolved`,
+    });
+  } catch (error) {
+    console.error('Sync with conflicts error:', error);
+    res.status(500).json({ message: error.message });
+  }
+});
+
 function mapTaskData(data) {
   return {
     userId: data.userId,
@@ -76,7 +90,6 @@ function mapTaskData(data) {
   };
 }
 
-// eslint-disable-next-line no-unused-vars
 function mapSessionData(data) {
   return {
     userId: data.userId,
@@ -91,7 +104,6 @@ function mapSessionData(data) {
   };
 }
 
-// eslint-disable-next-line no-unused-vars
 function mapGoalData(data) {
   return {
     userId: data.userId,
@@ -104,7 +116,6 @@ function mapGoalData(data) {
   };
 }
 
-// eslint-disable-next-line no-unused-vars
 function mapSubjectData(data) {
   return {
     userId: data.userId,
@@ -114,21 +125,6 @@ function mapSubjectData(data) {
     studyGuide: data.studyGuide || '',
   };
 }
-      } catch (error) {
-        console.warn(`Sync failed for ${table} ${recordId}:`, error.message);
-      }
-    }
-
-    res.json({
-      syncedIds,
-      conflicts,
-      message: `Synced ${syncedIds.length} changes, ${conflicts.length} conflicts resolved`,
-    });
-  } catch (error) {
-    console.error('Sync with conflicts error:', error);
-    res.status(500).json({ message: error.message });
-  }
-});
 
 /**
  * Conflict resolution: Last-Write-Wins based on timestamp

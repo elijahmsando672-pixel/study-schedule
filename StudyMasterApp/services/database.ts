@@ -1,23 +1,82 @@
 import * as SQLite from 'expo-sqlite';
+import { Platform } from 'react-native';
 import { Subject, Task, StudySession, Goal, ScheduleSlot, Reminder, Priority, TaskStatus, DayOfWeek } from '../types';
+
+class InMemoryStore {
+  private data: Map<string, Map<number, any>> = new Map();
+  private idCounters: Map<string, number> = new Map();
+
+  getTable<T>(table: string): Map<number, T> {
+    if (!this.data.has(table)) {
+      this.data.set(table, new Map());
+    }
+    return this.data.get(table) as Map<number, T>;
+  }
+
+  getAll<T>(table: string, where?: { column: string; value: any }[]): T[] {
+    const entries = Array.from(this.getTable<any>(table).values());
+    if (!where || where.length === 0) return entries as T[];
+    return entries.filter(item =>
+      where.every(w => item[w.column] === w.value)
+    ) as T[];
+  }
+
+  getOne<T>(table: string, id: number): T | null {
+    return this.getTable<any>(table).get(id) as T || null;
+  }
+
+  insert(table: string, data: Record<string, any>): number {
+    const store = this.getTable<any>(table);
+    if (!this.idCounters.has(table)) {
+      this.idCounters.set(table, store.size + 1);
+    }
+    const id = this.idCounters.get(table)!;
+    this.idCounters.set(table, id + 1);
+    store.set(id, { ...data, id });
+    return id;
+  }
+
+  update(table: string, id: number, data: Record<string, any>): void {
+    const store = this.getTable<any>(table);
+    const existing = store.get(id);
+    if (existing) {
+      store.set(id, { ...existing, ...data });
+    }
+  }
+
+  delete(table: string, id: number): void {
+    this.getTable<any>(table).delete(id);
+  }
+
+  getNextId(table: string): number {
+    const id = this.idCounters.get(table) || 1;
+    this.idCounters.set(table, id + 1);
+    return id;
+  }
+
+  clear() {
+    this.data.clear();
+    this.idCounters.clear();
+  }
+}
 
 class DatabaseService {
   private db: SQLite.SQLiteDatabase | null = null;
   private static instance: DatabaseService | null = null;
   private isInitialized = false;
-  private queryTimeoutMs = 5000; // 5 second timeout for queries
+  private queryTimeoutMs = 5000;
   private preparedStatements = new Map<string, any>();
+  private webStore: InMemoryStore | null = null;
+  private isWeb = Platform.OS === 'web';
   
-  // Type-safe wrapper for query execution
   private async executeQuery<T>(query: string, params: any[] = []): Promise<T[]> {
+    if (this.isWeb) return [] as T[];
     if (!this.db) throw new Error('Database not initialized');
     return this.db.getAllAsync<T>(query, params);
   }
 
-  // Private constructor to enforce singleton pattern
   private constructor() {}
 
-  // Static method to get the singleton instance
   public static getInstance(): DatabaseService {
     if (!DatabaseService.instance) {
       DatabaseService.instance = new DatabaseService();
@@ -26,24 +85,20 @@ class DatabaseService {
   }
 
   async init() {
-    // Prevent multiple initializations
-    if (this.isInitialized) {
+    if (this.isInitialized) return;
+
+    if (this.isWeb) {
+      console.log('🌐 Web platform detected, using in-memory store');
+      this.webStore = new InMemoryStore();
+      this.isInitialized = true;
       return;
     }
 
     try {
       this.db = await SQLite.openDatabaseAsync('studymaster.db');
-
-      // Enable foreign keys
       await this.db.execAsync('PRAGMA foreign_keys = ON;');
-
-      // Create tables
       await this.createTables();
-
-      // Run migrations
       await this.runMigrations();
-
-      // Generate recurring task instances
       await this.generateRecurringInstances();
 
       this.isInitialized = true;
@@ -188,61 +243,114 @@ class DatabaseService {
 
   // Generic CRUD helpers
   private async getAll<T>(table: string, where?: { column: string; value: any }[]): Promise<T[]> {
+    if (this.isWeb) {
+      return this.webStore!.getAll<T>(table, where);
+    }
     if (!this.db) throw new Error('Database not initialized');
 
     let query = `SELECT * FROM ${table}`;
     const params: any[] = [];
 
     if (where && where.length > 0) {
-      const conditions = where.map(w => `${w.column} = ?`).join(' AND ');
-      query += ` WHERE ${conditions}`;
-      params.push(...where.map(w => w.value));
+      const conditions = where.map(w => {
+        params.push(w.value);
+        return `${w.column} = ?`;
+      });
+      query += ` WHERE ${conditions.join(' AND ')}`;
     }
 
-    const rows = await this.db.getAllAsync<T>(query, params);
-    return rows;
+    try {
+      const result = await this.db.getAllAsync<T>(query, params);
+      return result;
+    } catch (error) {
+      console.error(`Error fetching from ${table}:`, error);
+      throw error;
+    }
   }
 
   private async getOne<T>(table: string, id: number): Promise<T | null> {
+    if (this.isWeb) {
+      return this.webStore!.getOne<T>(table, id);
+    }
     if (!this.db) throw new Error('Database not initialized');
-    const rows = await this.db.getAllAsync<T>(`SELECT * FROM ${table} WHERE id = ?`, [id]);
-    return rows[0] || null;
+
+    try {
+      const result = await this.db.getFirstAsync<T>(
+        `SELECT * FROM ${table} WHERE id = ?`,
+        [id]
+      );
+      return result || null;
+    } catch (error) {
+      console.error(`Error fetching ${table} with id ${id}:`, error);
+      throw error;
+    }
   }
 
   private async insert(table: string, data: Record<string, any>): Promise<number> {
+    if (this.isWeb) {
+      return this.webStore!.insert(table, data);
+    }
     if (!this.db) throw new Error('Database not initialized');
 
-    const columns = Object.keys(data).join(', ');
-    const placeholders = Object.keys(data).map(() => '?').join(', ');
+    const columns = Object.keys(data);
     const values = Object.values(data);
+    const placeholders = values.map(() => '?').join(', ');
 
-    const result = await this.db.runAsync(
-      `INSERT INTO ${table} (${columns}) VALUES (${placeholders})`,
-      values
-    );
-
-    return result.lastInsertRowId as number;
+    try {
+      const result = await this.db.runAsync(
+        `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`,
+        values
+      );
+      return result.lastInsertRowId;
+    } catch (error) {
+      console.error(`Error inserting into ${table}:`, error);
+      throw error;
+    }
   }
 
   private async update(table: string, id: number, data: Record<string, any>): Promise<void> {
+    if (this.isWeb) {
+      this.webStore!.update(table, id, data);
+      return;
+    }
     if (!this.db) throw new Error('Database not initialized');
 
-    const setClause = Object.keys(data).map(key => `${key} = ?`).join(', ');
-    const values = [...Object.values(data), id];
+    const columns = Object.keys(data);
+    const values = Object.values(data);
+    const setClause = columns.map(col => `${col} = ?`).join(', ');
 
-    await this.db.runAsync(
-      `UPDATE ${table} SET ${setClause} WHERE id = ?`,
-      values
-    );
+    try {
+      await this.db.runAsync(
+        `UPDATE ${table} SET ${setClause} WHERE id = ?`,
+        [...values, id]
+      );
+    } catch (error) {
+      console.error(`Error updating ${table} with id ${id}:`, error);
+      throw error;
+    }
   }
 
   private async delete(table: string, id: number): Promise<void> {
+    if (this.isWeb) {
+      this.webStore!.delete(table, id);
+      return;
+    }
     if (!this.db) throw new Error('Database not initialized');
-    await this.db.runAsync(`DELETE FROM ${table} WHERE id = ?`, [id]);
+
+    try {
+      await this.db.runAsync(
+        `DELETE FROM ${table} WHERE id = ?`,
+        [id]
+      );
+    } catch (error) {
+      console.error(`Error deleting from ${table} with id ${id}:`, error);
+      throw error;
+    }
   }
 
   // Subject methods
   async getSubjects(): Promise<Subject[]> {
+    if (this.isWeb) return this.webStore!.getAll<Subject>('subjects');
     if (!this.db) throw new Error('Database not initialized');
     const rows = await this.db.getAllAsync<any>('SELECT * FROM subjects');
     return rows.map(row => ({
@@ -286,6 +394,7 @@ class DatabaseService {
 
   // Task methods
   async getTasks(where?: { column: string; value: any }[]): Promise<Task[]> {
+    if (this.isWeb) return this.webStore!.getAll<Task>('tasks', where);
     if (!this.db) throw new Error('Database not initialized');
 
     let query = `
@@ -393,6 +502,7 @@ class DatabaseService {
 
   // Session methods
   async getSessions(where?: { column: string; value: any }[]): Promise<StudySession[]> {
+    if (this.isWeb) return this.webStore!.getAll<StudySession>('sessions', where);
     if (!this.db) throw new Error('Database not initialized');
 
     let query = `
@@ -504,6 +614,7 @@ class DatabaseService {
 
   // Schedule slot methods
   async getScheduleSlots(where?: { column: string; value: any }[]): Promise<ScheduleSlot[]> {
+    if (this.isWeb) return this.webStore!.getAll<ScheduleSlot>('schedule_slots', where);
     if (!this.db) throw new Error('Database not initialized');
 
     let query = `
@@ -569,6 +680,7 @@ class DatabaseService {
 
   // Reminder methods
   async getReminders(): Promise<Reminder[]> {
+    if (this.isWeb) return this.webStore!.getAll<Reminder>('reminders');
     if (!this.db) throw new Error('Database not initialized');
     const rows = await this.db.getAllAsync<any>('SELECT * FROM reminders');
     return rows.map(row => ({
@@ -616,6 +728,7 @@ class DatabaseService {
 
   // Stats & Dashboard queries
   async getTodayStats(): Promise<{ totalMinutes: number }> {
+    if (this.isWeb) return { totalMinutes: 0 };
     if (!this.db) throw new Error('Database not initialized');
 
     const today = new Date().toISOString().split('T')[0];
@@ -628,6 +741,7 @@ class DatabaseService {
   }
 
   async getWeekStats(): Promise<{ totalMinutes: number; sessionCount: number }> {
+    if (this.isWeb) return { totalMinutes: 0, sessionCount: 0 };
     if (!this.db) throw new Error('Database not initialized');
 
     const weekStart = new Date();
@@ -652,6 +766,7 @@ class DatabaseService {
   }
 
   async getWeeklyBreakdown(): Promise<Array<{ date: string; dayLabel: string; minutes: number }>> {
+    if (this.isWeb) return [];
     if (!this.db) throw new Error('Database not initialized');
 
     const now = new Date();
@@ -690,6 +805,7 @@ class DatabaseService {
     targetMinutes: number;
     percent: number;
   }>> {
+    if (this.isWeb) return [];
     if (!this.db) throw new Error('Database not initialized');
 
     const weekStart2 = new Date();
@@ -729,6 +845,7 @@ class DatabaseService {
     startTime: string;
     endTime: string;
   }>> {
+    if (this.isWeb) return [];
     if (!this.db) throw new Error('Database not initialized');
 
     const todayDow = new Date().getDay();
@@ -751,6 +868,7 @@ class DatabaseService {
 
   // Sync queue methods
   private async queueSync(table: string, recordId: number, operation: 'INSERT' | 'UPDATE' | 'DELETE', data: Record<string, any>): Promise<void> {
+    if (this.isWeb) return;
     if (!this.db) throw new Error('Database not initialized');
 
     await this.db.runAsync(
@@ -770,11 +888,13 @@ class DatabaseService {
   }
 
   async clearSynced(): Promise<void> {
+    if (this.isWeb) return;
     if (!this.db) throw new Error('Database not initialized');
     await this.db.runAsync('DELETE FROM sync_queue WHERE synced = 1');
   }
 
   async clearAll(): Promise<void> {
+    if (this.isWeb) { this.webStore!.clear(); return; }
     if (!this.db) throw new Error('Database not initialized');
     const tables = ['tasks', 'subjects', 'sessions', 'goals', 'schedule_slots', 'reminders', 'sync_queue', 'users'];
     for (const table of tables) {
@@ -784,16 +904,19 @@ class DatabaseService {
 
   // Transaction support
   async beginTransaction(): Promise<void> {
+    if (this.isWeb) return;
     if (!this.db) throw new Error('Database not initialized');
     await this.db.execAsync('BEGIN TRANSACTION');
   }
 
   async commitTransaction(): Promise<void> {
+    if (this.isWeb) return;
     if (!this.db) throw new Error('Database not initialized');
     await this.db.execAsync('COMMIT');
   }
 
   async rollbackTransaction(): Promise<void> {
+    if (this.isWeb) return;
     if (!this.db) throw new Error('Database not initialized');
     await this.db.execAsync('ROLLBACK');
   }
@@ -833,6 +956,7 @@ class DatabaseService {
 
   // Prepared statements support
   async prepareStatement(sql: string): Promise<any> {
+    if (this.isWeb) return null;
     if (!this.db) throw new Error('Database not initialized');
     
     if (this.preparedStatements.has(sql)) {

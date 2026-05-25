@@ -1,13 +1,22 @@
-import NetInfo from '@react-native-community/netinfo';
+import { Platform } from 'react-native';
 import { dbService } from './database';
 import { api } from './api';
+
+const isWeb = Platform.OS === 'web';
+
+let NetInfo: any = { fetch: async () => ({ isConnected: false }) };
+if (!isWeb) {
+  NetInfo = require('@react-native-community/netinfo');
+}
 
 class SyncService {
   private syncInterval: NodeJS.Timeout | null = null;
   private isSyncing = false;
 
   constructor() {
-    this.startPeriodicSync();
+    if (!isWeb) {
+      this.startPeriodicSync();
+    }
   }
 
   startPeriodicSync(intervalMs: number = 30000): void {

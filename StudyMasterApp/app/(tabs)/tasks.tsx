@@ -14,8 +14,13 @@ import {
   Platform,
   RefreshControl,
   ActivityIndicator,
+  Dimensions,
 } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
+const isWeb = Platform.OS === 'web';
+let DateTimePicker: any = () => null;
+if (!isWeb) {
+  DateTimePicker = require('@react-native-community/datetimepicker').default;
+}
 import { useRouter } from 'expo-router';
 import { CheckCircle, Plus, Clock, Calendar, Target, Flame, Edit, Trash2, Repeat, Search, X } from 'lucide-react-native';
 import { useStore } from '@/store/useStore';
@@ -684,6 +689,7 @@ const [sortBy, setSortBy] = useState<'date' | 'priority' | 'created'>('date');
   );
 }
 
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
   header: {
@@ -829,7 +835,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: '90vh',
+    maxHeight: SCREEN_HEIGHT * 0.9,
   },
   modalHeader: {
     flexDirection: 'row',

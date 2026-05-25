@@ -1,5 +1,8 @@
 import axios, { AxiosInstance, AxiosResponse, InternalAxiosRequestConfig, AxiosError } from 'axios';
 import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+
+const isWeb = Platform.OS === 'web';
 import {
   Task,
   StudySession,
@@ -173,7 +176,7 @@ class ApiService {
         
         // Don't retry on auth errors or validation errors
         if (error instanceof AuthError || 
-            error.name === 'VALIDATION_ERROR' ||
+            error.errorCode === 'VALIDATION_ERROR' ||
             (error.statusCode && error.statusCode >= 400 && error.statusCode < 500 && 
              error.statusCode !== 429)) {
           throw error;
@@ -195,6 +198,7 @@ class ApiService {
 
   // Token management
   private async getToken(): Promise<string | null> {
+    if (isWeb) return null;
     try {
       return await SecureStore.getItemAsync('jwt_token');
     } catch (error) {
@@ -204,6 +208,7 @@ class ApiService {
   }
 
   async setToken(token: string): Promise<void> {
+    if (isWeb) return;
     try {
       await SecureStore.setItemAsync('jwt_token', token);
     } catch (error) {
@@ -212,6 +217,7 @@ class ApiService {
   }
 
   async clearToken(): Promise<void> {
+    if (isWeb) return;
     try {
       await SecureStore.deleteItemAsync('jwt_token');
     } catch (error) {

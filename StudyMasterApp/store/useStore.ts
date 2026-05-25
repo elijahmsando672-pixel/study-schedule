@@ -595,6 +595,7 @@ export const useStore = create<AppState>()(
     reset: () => set({
       user: null,
       isAuthenticated: false,
+      isLoading: false,
       tasks: [],
       subjects: [],
       sessions: [],

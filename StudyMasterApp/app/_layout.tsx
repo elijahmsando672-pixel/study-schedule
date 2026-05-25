@@ -3,18 +3,18 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 import { useEffect, useState } from 'react';
-import { View, Text, ActivityIndicator, StyleSheet, Platform } from 'react-native';
+import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { dbService } from '@/services/database';
 import { syncService } from '@/services/sync';
 import { useStore } from '@/store/useStore';
 
-function LoadingScreen() {
+function LoadingScreen({ message }: { message?: string }) {
   return (
     <View style={styles.loadingContainer}>
       <ActivityIndicator size="large" color="#6366F1" />
-      <Text style={styles.loadingText}>Loading Study Master...</Text>
+      <Text style={styles.loadingText}>{message || 'Loading Study Master...'}</Text>
     </View>
   );
 }
@@ -31,6 +31,7 @@ export default function RootLayout() {
   const { loadSubjects, loadTasks, loadSessions, loadGoals, loadScheduleSlots, loadReminders, loadDashboardData } = useStore();
 
   useEffect(() => {
+    let cancelled = false;
     const initApp = async () => {
       try {
         await dbService.init();
@@ -45,17 +46,27 @@ export default function RootLayout() {
           loadDashboardData(),
         ]);
 
-        setDbInitialized(true);
-        syncService.startPeriodicSync();
+        if (!cancelled) {
+          setDbInitialized(true);
+          syncService.startPeriodicSync();
+        }
       } catch (error) {
         console.error('Failed to initialize app:', error);
-        setDbError('Failed to initialize database');
+        if (!cancelled) setDbError('Failed to initialize database');
       }
     };
 
     initApp();
 
+    const timeout = setTimeout(() => {
+      if (!cancelled) {
+        setDbInitialized(true);
+      }
+    }, 5000);
+
     return () => {
+      cancelled = true;
+      clearTimeout(timeout);
       syncService.stopPeriodicSync();
     };
   }, []);

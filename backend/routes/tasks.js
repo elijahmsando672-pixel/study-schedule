@@ -79,8 +79,9 @@ router.put('/:id', async (req, res) => {
     }
 
     await task.update(req.body);
+    await task.reload();
 
-    if (req.body.status === 'completed' && !task.completedAt) {
+    if (task.status === 'completed' && !task.completedAt) {
       await task.update({ completedAt: new Date() });
     }
 

@@ -44,7 +44,7 @@ export default function ScheduleScreen() {
 
     // Generate suggestions based on pending tasks
     pendingTasks.forEach(task => {
-      const subject = subjects.find(s => s.id === task.subjectId) || subjects[0];
+      const subject = subjects.find(s => s.id === task.subjectId) || null;
       if (!subject) return;
 
       suggestions.push({
